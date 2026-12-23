@@ -80,6 +80,8 @@ def test_bill_with_jeweller_rate_and_no_making_charge(toolbox):
         ("calculate_final_cost", {"metal": "silver", "grams": -5}),
         ("calculate_final_cost", {"metal": "silver", "grams": "ten"}),
         ("calculate_trend", {"metal": "silver", "surprise": 1}),
+        ("search_news", {"days": 99}),
+        ("search_news", {"days": 7, "topic": "cricket"}),
     ],
 )
 def test_bad_requests_become_errors_the_ai_can_read(toolbox, name, arguments):
@@ -89,3 +91,26 @@ def test_bad_requests_become_errors_the_ai_can_read(toolbox, name, arguments):
 def test_no_saved_price_is_an_error(toolbox, monkeypatch):
     monkeypatch.setattr(tools, "get_current_price", lambda url, metal: None)
     assert "no price" in toolbox.run("get_current_price", {"metal": "silver"})["error"]
+
+
+def test_news_is_given_without_its_link(toolbox, monkeypatch):
+    item = {
+        "id": 153,
+        "title": "Rupee falls",
+        "publisher": "Example News",
+        "url": "https://example.com/rupee",
+        "published_at": NOW,
+        "topic": "rupee_dollar",
+        "effect": "may_raise_prices",
+        "summary": "The rupee fell.",
+    }
+    monkeypatch.setattr(tools, "get_recent_news", lambda url, days, topics: [item])
+    result = toolbox.run("search_news", {"days": 7})
+    assert result["news"][0]["date"] == "24 December 2026"
+    assert "https" not in str(result)
+    assert toolbox.news_found == {153: item}  # Python keeps the link
+
+
+def test_no_news_is_said_plainly(toolbox, monkeypatch):
+    monkeypatch.setattr(tools, "get_recent_news", lambda url, days, topics: [])
+    assert "No news" in toolbox.run("search_news", {"days": 7})["warning"]

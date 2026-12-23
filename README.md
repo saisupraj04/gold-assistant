@@ -11,11 +11,16 @@ out a final bill with making charges and GST.
 **Step 3:** an AI agent answers questions in plain words. It chooses which tool to
 use, and Python fetches the facts and does the maths.
 
+**Step 4:** twice a day, it finds real news that can move gold and silver prices, such
+as US interest rates, the rupee and import duty. It explains each item in simple words
+with the publisher, date and link.
+
 > The saved prices are the world market price converted to rupees, without
 > India's import duty, GST or a jeweller's charges. The bill calculator adds 15%
 > import duty to **estimate** the Indian rate. A shop's rate may differ.
 
-[Metal prices by MetalCharts](https://metalcharts.org)
+[Metal prices by MetalCharts](https://metalcharts.org) ·
+[Powered by NewsData.io API](https://newsdata.io)
 
 ## Set it up on your computer
 
@@ -33,7 +38,8 @@ notepad .env
 
 In Notepad, paste your key after `METALCHARTS_API_KEY=` and your Neon connection
 string after `DATABASE_URL=`, then save. `GEMINI_API_KEY=` is for the chat below: get a
-free key from [Google AI Studio](https://aistudio.google.com/apikey). Git ignores `.env`, so it stays on your
+free key from [Google AI Studio](https://aistudio.google.com/apikey). `NEWSDATA_API_KEY=` is
+for the news: get a free key from [NewsData.io](https://newsdata.io/register). Git ignores `.env`, so it stays on your
 computer. Then run:
 
 ```powershell
@@ -75,8 +81,8 @@ there if the government changes them.
 .venv\Scripts\python chat.py
 ```
 
-Lines that start with `[tool]` show which tool the AI chose. To ask seven test
-questions and check that it picks the right tools, which takes about two minutes, run:
+Lines that start with `[tool]` show which tool the AI chose. To ask nine test
+questions and check that it picks the right tools, which takes a few minutes, run:
 
 ```powershell
 .venv\Scripts\python chat.py --check-tools
@@ -89,15 +95,29 @@ you see an apology instead.
 On the free Gemini plan, Google may use what you type to improve its products, so
 don't type personal details.
 
-## Save prices automatically
+## Get the news
 
-On GitHub, open **Settings > Secrets and variables > Actions** and add two
-repository secrets, `METALCHARTS_API_KEY` and `DATABASE_URL`. Then open
-**Actions > Save prices > Run workflow** to test it. After that it runs at about
+```powershell
+.venv\Scripts\python save_news.py
+```
+
+This finds articles with NewsData.io, and Gemini picks the ones that can move prices and
+writes a short explanation. The free plan's news is at least 12 hours old.
+
+Articles come from the internet, so their text is never trusted. The publisher, date and
+link always come from the news service, not from the AI. Python drops an explanation if
+it has a number that is not in the article, and drops articles whose page is gone.
+
+## Save prices and news automatically
+
+On GitHub, open **Settings > Secrets and variables > Actions** and add four
+repository secrets: `METALCHARTS_API_KEY`, `DATABASE_URL`, `GEMINI_API_KEY` and
+`NEWSDATA_API_KEY`. Then open **Actions > Save prices and news > Run workflow** to test it. After that it runs at about
 10:37 AM and 6:07 PM India time. GitHub can start it late, and pauses it after
 60 days with no activity in the repository.
 
-This uses about 62 of the 200 free MetalCharts credits a month.
+This uses about 62 of the 200 free MetalCharts credits a month, and 10 of the 200 free
+NewsData.io credits a day.
 
 ## Files
 
@@ -107,12 +127,16 @@ This uses about 62 of the 200 free MetalCharts credits a month.
 | `check_price.py` | Shows the trend and an example bill |
 | `chat.py` | Lets you chat with the assistant |
 | `agent.py` | Talks to Gemini, runs the tools it asks for and checks its answers |
-| `tools.py` | The four tools the AI can use |
+| `gemini.py` | Sends requests to Gemini |
+| `tools.py` | The five tools the AI can use |
+| `save_news.py` | Finds, explains and saves the news |
+| `newsdata.py` | Searches for articles |
+| `news_writer.py` | Asks Gemini to pick and explain articles, and checks the result |
 | `calculators.py` | Does the maths for trends and bills |
 | `settings.py` | Reads your keys from `.env` |
 | `metalcharts.py` | Fetches prices and refuses bad ones |
-| `database.py` | Saves prices and reads them back |
-| `schema.sql` | Describes the `prices` table |
+| `database.py` | Saves prices and news and reads them back |
+| `schema.sql` | Describes the database tables |
 | `.github/workflows/save-prices.yml` | Runs the program twice a day |
 
 ## Run the tests

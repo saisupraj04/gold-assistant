@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent import MAX_ROUNDS, NO_SAFE_ANSWER, Agent, AgentError, find_unknown_amounts
+from agent import MAX_ROUNDS, NO_SAFE_ANSWER, Agent, find_unknown_amounts
+from gemini import GeminiError
 
 
 class Step:
@@ -48,9 +49,13 @@ class FakeGemini:
 class FakeTools:
     def __init__(self):
         self.ran = []
+        self.news_found = {}
 
     def run(self, name, arguments):
         self.ran.append((name, arguments))
+        if name == "search_news":
+            self.news_found.update({153: "duty article", 154: "rupee article"})
+            return {"news": [{"id": 153}, {"id": 154}]}
         return {"rate_per_gram": "11352.44", "change_percent": "-1.26"}
 
 
@@ -118,7 +123,7 @@ def test_stops_after_too_many_tool_calls():
 
 
 def test_empty_answer_is_an_error():
-    with pytest.raises(AgentError):
+    with pytest.raises(GeminiError):
         Agent(FakeGemini(says(" ")), FakeTools()).ask("Rate?")
 
 
@@ -126,7 +131,7 @@ def test_empty_answer_is_an_error():
 def test_gemini_errors_are_explained_without_the_key(code, hint):
     error = Exception("bad key SECRET")
     error.status_code = code
-    with pytest.raises(AgentError, match=hint) as caught:
+    with pytest.raises(GeminiError, match=hint) as caught:
         Agent(FakeGemini(error), FakeTools()).ask("Rate?")
     assert "SECRET" not in str(caught.value)
 
@@ -145,8 +150,37 @@ STEPS = [
         ("At ₹11,500 with 12% making", []),  # from the person
         ("10 grams of 22K on 23 December", []),  # not money
         ("It costs ₹1,30,000.", ["₹1,30,000"]),
+        ("Gold is at $3,599", ["$3,599"]),
+        ("Read https://fake.example/gold now", ["https://fake.example/gold"]),
         ("It will rise 8% to 140000 rupees", ["8%", "140000 rupees"]),
     ],
 )
 def test_find_unknown_amounts(text, unknown):
     assert find_unknown_amounts(text, STEPS) == unknown
+
+
+@pytest.mark.parametrize(
+    "said, shown, sources",
+    [
+        (
+            "Rupee fell [154]. Duty rose [153, 154].",
+            "Rupee fell [1]. Duty rose [2] [1].",
+            ["rupee article", "duty article"],
+        ),
+        ("Rupee fell [154]. Made up [999].", "Rupee fell [1]. Made up.", ["rupee article"]),
+        ("Rupee fell.", "Rupee fell.", ["duty article", "rupee article"]),  # forgot to say which
+    ],
+)
+def test_news_sources_come_from_python(said, shown, sources):
+    gemini = FakeGemini(wants(call("search_news", days=7)), says(said))
+    answer = Agent(gemini, FakeTools()).ask("Why?")
+    assert (answer.text, answer.sources) == (shown, sources)
+
+
+def test_answers_without_news_have_no_sources():
+    gemini = FakeGemini(
+        wants(call("search_news", days=7)), says("Rupee fell [154]."), says("You're welcome.")
+    )
+    agent = Agent(gemini, FakeTools())
+    agent.ask("Why?")
+    assert agent.ask("Thanks").sources == []

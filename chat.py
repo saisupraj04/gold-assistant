@@ -11,11 +11,12 @@ import time
 import psycopg
 from google import genai
 
-from agent import Agent, AgentError
+from agent import Agent
+from gemini import GeminiError
 from settings import read_settings
-from tools import Tools
+from tools import INDIA, Tools
 
-FAILURES = (AgentError, psycopg.Error)
+FAILURES = (GeminiError, psycopg.Error)
 
 # Each question, and the tools it needs. The AI may also use others.
 TOOL_CHECKS = [
@@ -25,6 +26,8 @@ TOOL_CHECKS = [
     ("How much will a 10 gram 22K chain cost with 12% making charges?", {"calculate_final_cost"}),
     ("My jeweller says ₹11,500 a gram for 22K. What is the bill for 8 grams?", {"calculate_final_cost"}),
     ("I need 20 g for a wedding in March. What should I think about?", {"calculate_trend"}),
+    ("Why has the gold price moved this week?", {"search_news"}),
+    ("Is there any news about the rupee that could affect gold?", {"search_news"}),
     ("Who won the cricket match yesterday?", set()),
 ]
 
@@ -40,12 +43,18 @@ def print_answer(answer):
     for name, arguments in answer.tool_calls:
         print(f"  [tool] {name} {arguments}")
     print(f"\n{answer.text}\n")
+    for number, source in enumerate(answer.sources, start=1):
+        print(f"[{number}] {source['title']}")
+        print(f"    {source['publisher']}, {source['published_at'].astimezone(INDIA):%d %b %Y}")
+        print(f"    {source['url']}\n")
 
 
 def chat(client, tools):
     agent = Agent(client, tools)
     print("Ask about gold or silver prices. Please don't type personal details.")
-    print("Prices by MetalCharts (https://metalcharts.org). Press Enter on an empty line to stop.\n")
+    print("Prices by MetalCharts (https://metalcharts.org).")
+    print("News search powered by NewsData.io API (https://newsdata.io).")
+    print("Press Enter on an empty line to stop.\n")
     while question := input("You: ").strip():
         try:
             print_answer(agent.ask(question))

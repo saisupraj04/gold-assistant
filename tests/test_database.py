@@ -7,8 +7,17 @@ from decimal import Decimal
 import psycopg
 import pytest
 
-from database import get_current_price, get_price_history, save_prices
+from database import (
+    get_current_price,
+    get_price_history,
+    get_recent_news,
+    get_saved_urls,
+    save_news,
+    save_prices,
+)
 from metalcharts import Price
+from news_writer import NewsItem
+from newsdata import Article
 
 URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
@@ -21,7 +30,7 @@ def query():
         # The table is deleted afterwards, so refuse to touch a real database.
         assert "test" in connection.info.dbname, "Use a database with 'test' in its name."
         yield lambda sql: connection.execute(sql).fetchall()
-        connection.execute("DROP TABLE IF EXISTS prices")
+        connection.execute("DROP TABLE IF EXISTS prices, news")
 
 
 def test_saves_prices(query):
@@ -75,3 +84,29 @@ def test_history_has_one_price_per_day(query):
         (date(2026, 12, 21), Decimal(90)),
         (date(2026, 12, 23), Decimal(101)),
     ]
+
+
+def news_item(url, days_old, topic="gold"):
+    published_at = datetime.now(timezone.utc) - timedelta(days=days_old)
+    article = Article("Title", "Description", "Example News", url, published_at)
+    return NewsItem(article, topic, "unclear", "A summary.")
+
+
+def test_news(query):
+    assert get_saved_urls(URL) == set()  # also creates the table
+    save_news(
+        URL,
+        [
+            news_item("https://a.example", 1),
+            news_item("https://b.example", 2, "tax"),
+            news_item("https://c.example", 20),
+        ],
+    )
+    save_news(URL, [news_item("https://a.example", 0)])  # already saved, so nothing changes
+
+    assert len(get_saved_urls(URL)) == 3
+    assert [item["url"] for item in get_recent_news(URL, 7)] == [
+        "https://a.example",
+        "https://b.example",
+    ]
+    assert [item["url"] for item in get_recent_news(URL, 30, ["tax"])] == ["https://b.example"]
