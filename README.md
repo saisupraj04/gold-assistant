@@ -8,6 +8,9 @@ prices in rupees per gram and saves them in a Postgres database.
 **Step 2:** it compares today's price with the last 7, 30 and 90 days, and works
 out a final bill with making charges and GST.
 
+**Step 3:** an AI agent answers questions in plain words. It chooses which tool to
+use, and Python fetches the facts and does the maths.
+
 > The saved prices are the world market price converted to rupees, without
 > India's import duty, GST or a jeweller's charges. The bill calculator adds 15%
 > import duty to **estimate** the Indian rate. A shop's rate may differ.
@@ -29,7 +32,8 @@ notepad .env
 ```
 
 In Notepad, paste your key after `METALCHARTS_API_KEY=` and your Neon connection
-string after `DATABASE_URL=`, then save. Git ignores `.env`, so it stays on your
+string after `DATABASE_URL=`, then save. `GEMINI_API_KEY=` is for the chat below: get a
+free key from [Google AI Studio](https://aistudio.google.com/apikey). Git ignores `.env`, so it stays on your
 computer. Then run:
 
 ```powershell
@@ -65,6 +69,26 @@ How the bill is worked out:
 The import duty and GST rates are at the top of `calculators.py`. Change them
 there if the government changes them.
 
+## Chat with the assistant
+
+```powershell
+.venv\Scripts\python chat.py
+```
+
+Lines that start with `[tool]` show which tool the AI chose. To ask seven test
+questions and check that it picks the right tools, which takes about two minutes, run:
+
+```powershell
+.venv\Scripts\python chat.py --check-tools
+```
+
+Before you see an answer, Python checks every rupee amount and percentage in it. If
+an amount came from neither a tool nor you, the AI has to correct it. If it can't,
+you see an apology instead.
+
+On the free Gemini plan, Google may use what you type to improve its products, so
+don't type personal details.
+
 ## Save prices automatically
 
 On GitHub, open **Settings > Secrets and variables > Actions** and add two
@@ -81,6 +105,9 @@ This uses about 62 of the 200 free MetalCharts credits a month.
 | --- | --- |
 | `save_prices.py` | Fetches the latest prices and saves them |
 | `check_price.py` | Shows the trend and an example bill |
+| `chat.py` | Lets you chat with the assistant |
+| `agent.py` | Talks to Gemini, runs the tools it asks for and checks its answers |
+| `tools.py` | The four tools the AI can use |
 | `calculators.py` | Does the maths for trends and bills |
 | `settings.py` | Reads your keys from `.env` |
 | `metalcharts.py` | Fetches prices and refuses bad ones |
