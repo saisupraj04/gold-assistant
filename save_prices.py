@@ -5,30 +5,16 @@ python save_prices.py --backfill   also save the last 30 days (run this once)
 """
 
 import argparse
-import os
 import sys
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import psycopg
-from dotenv import dotenv_values
 
 from database import save_prices
 from metalcharts import PriceError, fetch_daily_prices, fetch_live_prices
+from settings import read_settings
 
 INDIA = ZoneInfo("Asia/Kolkata")
-ENV_FILE = Path(__file__).resolve().with_name(".env")
-
-
-def read_settings():
-    """Read both keys from .env, or from the environment when there is no .env (GitHub)."""
-    saved = dotenv_values(ENV_FILE)
-    names = ("METALCHARTS_API_KEY", "DATABASE_URL")
-    settings = {name: (saved.get(name) or os.getenv(name) or "").strip() for name in names}
-    missing = [name for name in names if not settings[name]]
-    if missing:
-        sys.exit(f"No value found for {' or '.join(missing)}. Looked in {ENV_FILE}")
-    return settings["METALCHARTS_API_KEY"], settings["DATABASE_URL"]
 
 
 def main():
@@ -36,7 +22,7 @@ def main():
     parser.add_argument("--backfill", action="store_true", help="also save the last 30 days")
     args = parser.parse_args()
 
-    api_key, database_url = read_settings()
+    api_key, database_url = read_settings("METALCHARTS_API_KEY", "DATABASE_URL")
 
     try:
         live = fetch_live_prices(api_key)

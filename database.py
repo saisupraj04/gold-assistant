@@ -1,4 +1,4 @@
-"""Saves prices in Postgres."""
+"""Saves prices in Postgres and reads them back."""
 
 from pathlib import Path
 
@@ -25,3 +25,32 @@ def save_prices(database_url, prices):
         with connection.cursor() as cursor:
             cursor.execute(SCHEMA.read_text(encoding="utf-8"))
             cursor.executemany(SAVE, rows)
+
+
+# One price per day: the closing price if we have it, otherwise that day's last live rate.
+DAILY = """
+    SELECT DISTINCT ON (day) (price_time AT TIME ZONE 'UTC')::date AS day, price_per_gram
+    FROM prices
+    WHERE metal = %s
+    ORDER BY day, kind = 'daily' DESC, price_time DESC
+"""
+
+LATEST = """
+    SELECT price_per_gram, price_time, source
+    FROM prices
+    WHERE metal = %s AND kind = 'live'
+    ORDER BY price_time DESC
+    LIMIT 1
+"""
+
+
+def get_current_price(database_url, metal):
+    """Return (price per gram, time, source) of the latest live rate, or None."""
+    with psycopg.connect(database_url, connect_timeout=20) as connection:
+        return connection.execute(LATEST, [metal]).fetchone()
+
+
+def get_price_history(database_url, metal):
+    """Return a list of (day, price per gram), oldest first, with one price per day."""
+    with psycopg.connect(database_url, connect_timeout=20) as connection:
+        return connection.execute(DAILY, [metal]).fetchall()
