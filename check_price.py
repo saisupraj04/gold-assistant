@@ -14,6 +14,7 @@ import psycopg
 
 from calculators import WINDOWS, calculate_final_cost, calculate_trend, estimate_indian_rate
 from database import get_current_price, get_price_history
+from formatting import rupees
 from settings import read_settings
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -34,8 +35,8 @@ def print_trend(trend, window_days):
     print(f"\nLast {window_days} days{note}")
     print(f"  Higher than {trend.days_cheaper} of the {trend.days_compared} days with a price")
     print(f"  Change since {trend.first_day:%d %b}: {trend.change_percent:+}%")
-    print(f"  Average ₹{trend.average:,} (today is {trend.difference_from_average_percent:+}%)")
-    print(f"  Lowest ₹{trend.lowest:,}, highest ₹{trend.highest:,}")
+    print(f"  Average {rupees(trend.average)} (today is {trend.difference_from_average_percent:+}%)")
+    print(f"  Lowest {rupees(trend.lowest)}, highest {rupees(trend.highest)}")
 
 
 def main():
@@ -57,8 +58,8 @@ def main():
     price, price_time, source = latest
 
     print(f"{args.metal} on {price_time.astimezone(INDIA):%d %b %Y, %I:%M %p} IST ({source})")
-    print(f"  World market price:    ₹{price:,.2f} per gram")
-    print(f"  Estimated Indian rate: ₹{estimate_indian_rate(price):,} per gram, with import duty")
+    print(f"  World market price:    {rupees(price)} per gram")
+    print(f"  Estimated Indian rate: {rupees(estimate_indian_rate(price))} per gram, with import duty")
 
     print("\nTREND (world market price)")
     today = price_time.astimezone(timezone.utc).date()
@@ -70,11 +71,11 @@ def main():
         bill = calculate_final_cost(args.grams, rate, making_percent=args.making)
     except ValueError as error:
         sys.exit(f"Error: {error}")
-    print(f"\nBILL for {args.grams} g at ₹{rate:,} per gram")
-    print(f"  Metal          ₹{bill.metal:>14,}")
-    print(f"  Making charges ₹{bill.making_charges:>14,}  ({args.making}%)")
-    print(f"  GST (3%)       ₹{bill.gst:>14,}")
-    print(f"  Total          ₹{bill.total:>14,}")
+    print(f"\nBILL for {args.grams} g at {rupees(rate)} per gram")
+    print(f"  Metal          {rupees(bill.metal):>15}")
+    print(f"  Making charges {rupees(bill.making_charges):>15}  ({args.making}%)")
+    print(f"  GST (3%)       {rupees(bill.gst):>15}")
+    print(f"  Total          {rupees(bill.total):>15}")
     print("\nThis is an estimate. Your jeweller's rate and charges may differ.")
 
 

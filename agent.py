@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
+from formatting import use_indian_commas
 from gemini import GeminiError, ask_gemini
 from tools import DECLARATIONS, INDIA
 
@@ -32,7 +33,8 @@ Facts
 - If a tool gives an error, say you could not get the answer. Never guess.
 
 News
-- If asked why a price moved, or what could affect it, use search_news. Only give reasons that are in its results.
+- If asked why a price moved, use calculate_trend and search_news. First say how much it moved over the days the person asked about, then the reasons. Only give reasons that are in the news results.
+- Leave out news that does not say how it affects the price. If two items disagree, say that prices moved both ways.
 - Put the item's id in square brackets after each fact from the news, like [153]. The app turns it into a link, so never write links yourself.
 - Explain each item in 2 or 3 short sentences: what happened, then what it can mean for a buyer.
 - If it finds nothing, say you found no recent news. If the reason is unclear, say so. Never fill the gap with a guess.
@@ -47,7 +49,7 @@ What you must not do
 How to write
 - Use short, everyday words, as if for someone who has never read a business page. Explain any hard word in the same sentence.
 - Keep it short. Use plain text with no Markdown symbols such as * or #.
-- Write money in full with the rupee sign, like ₹11,352.44. Don't use lakh or crore.
+- Write money in full with the rupee sign, like ₹1,30,961.75. Don't use lakh or crore.
 
 If someone is planning a purchase, help them think about: how today's rate compares with recent days, the full bill, asking the shop about making charges, and checking for the BIS hallmark (the official purity mark). If they didn't say what they are buying, use gold_22k for jewellery and gold_24k for coins, and say which you used.
 """.strip()
@@ -108,7 +110,7 @@ class Agent:
             if not unknown:
                 self._steps = steps
                 text, sources = _add_sources(text, self._tools.news_found, found_now)
-                return Answer(text, calls, sources)
+                return Answer(use_indian_commas(text), calls, sources)
             if correction:
                 break
             correction = _user_step(FIX_NUMBERS.format(amounts=", ".join(unknown)))

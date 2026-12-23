@@ -26,7 +26,7 @@ TOOL_CHECKS = [
     ("How much will a 10 gram 22K chain cost with 12% making charges?", {"calculate_final_cost"}),
     ("My jeweller says ₹11,500 a gram for 22K. What is the bill for 8 grams?", {"calculate_final_cost"}),
     ("I need 20 g for a wedding in March. What should I think about?", {"calculate_trend"}),
-    ("Why has the gold price moved this week?", {"search_news"}),
+    ("Why has the gold price moved this week?", {"calculate_trend", "search_news"}),
     ("Is there any news about the rupee that could affect gold?", {"search_news"}),
     ("Who won the cricket match yesterday?", set()),
 ]
@@ -40,8 +40,6 @@ def explain(error):
 
 
 def print_answer(answer):
-    for name, arguments in answer.tool_calls:
-        print(f"  [tool] {name} {arguments}")
     print(f"\n{answer.text}\n")
     for number, source in enumerate(answer.sources, start=1):
         print(f"[{number}] {source['title']}")
@@ -72,6 +70,8 @@ def check_tools(client, tools):
             answer = Agent(client, tools).ask(question)
         except FAILURES as error:
             sys.exit(f"Error: {explain(error)}")
+        for name, arguments in answer.tool_calls:
+            print(f"  [tool] {name} {arguments}")
         print_answer(answer)
         used = {name for name, _ in answer.tool_calls}
         correct = needed <= used if needed else not used

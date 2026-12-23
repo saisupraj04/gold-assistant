@@ -1,0 +1,33 @@
+name: Tests
+
+# Runs all tests whenever the code changes. No keys are needed.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres: # an empty practice database, deleted afterwards
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: practice
+          POSTGRES_DB: test_prices
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:practice@localhost:5432/test_prices

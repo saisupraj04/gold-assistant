@@ -15,6 +15,9 @@ use, and Python fetches the facts and does the maths.
 as US interest rates, the rupee and import duty. It explains each item in simple words
 with the publisher, date and link.
 
+**Step 5:** a website that works on phones shows the rate, trend, bill and news, and has
+a chat.
+
 > The saved prices are the world market price converted to rupees, without
 > India's import duty, GST or a jeweller's charges. The bill calculator adds 15%
 > import duty to **estimate** the Indian rate. A shop's rate may differ.
@@ -81,8 +84,8 @@ there if the government changes them.
 .venv\Scripts\python chat.py
 ```
 
-Lines that start with `[tool]` show which tool the AI chose. To ask nine test
-questions and check that it picks the right tools, which takes a few minutes, run:
+To ask nine test questions and check that the AI picks the right tools, run the line
+below. It takes a few minutes, and lines that start with `[tool]` show which tool it chose.
 
 ```powershell
 .venv\Scripts\python chat.py --check-tools
@@ -94,6 +97,31 @@ you see an apology instead.
 
 On the free Gemini plan, Google may use what you type to improve its products, so
 don't type personal details.
+
+## Open the website
+
+On your computer:
+
+```powershell
+.venv\Scripts\python -m streamlit run app.py
+```
+
+To put it online for free with [Streamlit Community Cloud](https://share.streamlit.io):
+
+1. Sign in with GitHub, click **Create app** and choose to deploy from GitHub.
+2. Pick this repository, branch `main` and file `app.py`.
+3. Open **Advanced settings**, choose Python 3.13 and paste this into **Secrets**, with
+   your own values inside the quotes:
+
+   ```toml
+   DATABASE_URL = "..."
+   GEMINI_API_KEY = "..."
+   ```
+
+4. Click **Save**, then **Deploy**.
+
+The website updates itself whenever `main` changes. It goes to sleep after 12 hours
+without visitors, and the next visitor can wake it with one click.
 
 ## Get the news
 
@@ -125,7 +153,8 @@ NewsData.io credits a day.
 | --- | --- |
 | `save_prices.py` | Fetches the latest prices and saves them |
 | `check_price.py` | Shows the trend and an example bill |
-| `chat.py` | Lets you chat with the assistant |
+| `app.py` | The website |
+| `chat.py` | Lets you chat with the assistant in the terminal |
 | `agent.py` | Talks to Gemini, runs the tools it asks for and checks its answers |
 | `gemini.py` | Sends requests to Gemini |
 | `tools.py` | The five tools the AI can use |
@@ -134,10 +163,12 @@ NewsData.io credits a day.
 | `news_writer.py` | Asks Gemini to pick and explain articles, and checks the result |
 | `calculators.py` | Does the maths for trends and bills |
 | `settings.py` | Reads your keys from `.env` |
+| `formatting.py` | Writes amounts the Indian way, like ₹1,30,961.75 |
 | `metalcharts.py` | Fetches prices and refuses bad ones |
 | `database.py` | Saves prices and news and reads them back |
 | `schema.sql` | Describes the database tables |
-| `.github/workflows/save-prices.yml` | Runs the program twice a day |
+| `.github/workflows/save-prices.yml` | Saves prices and news twice a day |
+| `.github/workflows/tests.yml` | Runs the tests whenever the code changes |
 
 ## Run the tests
 

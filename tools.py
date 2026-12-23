@@ -16,13 +16,15 @@ from calculators import (
     estimate_indian_rate,
 )
 from database import get_current_price, get_price_history, get_recent_news
-from news_writer import TOPICS
 
 INDIA = ZoneInfo("Asia/Kolkata")
 RATE_NOTE = (
     "Estimated Indian rate: world market price plus import duty, before GST. "
     "A jeweller's rate may differ."
 )
+# Topics the AI can ask for. It gets every topic when it leaves this out. There is no "gold"
+# topic, because the reasons gold moves are usually under the other topics.
+NEWS_TOPICS = ["interest_rates", "rupee_dollar", "tax", "world_events"]
 METAL = {
     "type": "string",
     "enum": ["gold_24k", "gold_22k", "silver"],
@@ -98,8 +100,8 @@ DECLARATIONS = [
             "days": {"type": "integer", "description": "How many days back, 1 to 30. Usually 7."},
             "topic": {
                 "type": "string",
-                "enum": TOPICS,
-                "description": "Only if the person asked about one topic. Leave it out to get all.",
+                "enum": NEWS_TOPICS,
+                "description": "Only if the person named this topic. Leave it out to ask why a price moved.",
             },
         },
         ["days"],
@@ -233,8 +235,8 @@ class Tools:
     def search_news(self, days, topic=None):
         if not 1 <= days <= 30:
             raise ValueError("days must be from 1 to 30")
-        if topic is not None and topic not in TOPICS:
-            raise ValueError(f"topic must be one of {', '.join(TOPICS)}")
+        if topic is not None and topic not in NEWS_TOPICS:
+            raise ValueError(f"topic must be one of {', '.join(NEWS_TOPICS)}")
         found = get_recent_news(self._database_url, days, [topic] if topic else None)
         self.news_found.update((item["id"], item) for item in found)
         # The link is left out on purpose: Python shows it, so the AI can't change it.
