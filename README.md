@@ -154,6 +154,8 @@ NewsData.io credits a day.
 | `save_prices.py` | Fetches the latest prices and saves them |
 | `check_price.py` | Shows the trend and an example bill |
 | `app.py` | The website |
+| `style.css` | The website's rate panel, range bar and bill styles |
+| `.streamlit/config.toml` | The website's colours and fonts |
 | `chat.py` | Lets you chat with the assistant in the terminal |
 | `agent.py` | Talks to Gemini, runs the tools it asks for and checks its answers |
 | `gemini.py` | Sends requests to Gemini |

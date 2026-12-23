@@ -46,17 +46,15 @@ def site(monkeypatch):
 
 def words(page):
     parts = [*page.markdown, *page.caption, *page.info, *page.warning, *page.error]
-    return "\n".join(part.value for part in parts)
-
-
-def metrics(page):
-    return {metric.label: metric.value for metric in page.metric}
+    boxes = [box.proto.body for box in page.get("html")]
+    return "\n".join([*boxes, *(part.value for part in parts)])
 
 
 def test_rate_and_trend(site):
     page = site.run()
     assert not page.exception
-    assert metrics(page)["22K gold, estimated rate per gram"] == "₹11,500.00"  # 10,000 + 15%
+    assert "₹11,500.00" in words(page)  # 10,000 + 15%
+    assert "▲ 11.10% since 22 Dec" in words(page)  # 10,000 is 11.099% more than 9,001
     assert "higher than most days" in words(page)
     assert "23 December 2026, 06:07 PM India time" in words(page)
 
@@ -67,7 +65,7 @@ def test_bill(site):
     page.number_input[1].set_value(12.0)
     page.run()
     # 1,15,000 metal + 13,800 making = 1,28,800. GST is 3,864.
-    assert metrics(page)["Total"] == "₹1,32,664.00"
+    assert "<span>Total</span><span>₹1,32,664.00</span>" in words(page)
 
 
 def test_news_text_cannot_add_links(site):
@@ -83,6 +81,18 @@ def test_chat(site, monkeypatch):
     assert not page.exception
     assert len(page.chat_message) == 2
     assert "It fell" in words(page)
+
+
+def test_example_question(site, monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        agent.Agent, "ask", lambda self, question: asked.append(question) or Answer("It fell.")
+    )
+    page = site.run()
+    page.button[0].click().run()
+    assert not page.exception
+    assert len(asked) == 1
+    assert len(page.chat_message) == 2
 
 
 def test_chat_when_gemini_is_busy(site, monkeypatch):

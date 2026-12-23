@@ -1,0 +1,155 @@
+/* Streamlit's own colours and fonts are in .streamlit/config.toml. This file styles the parts
+   made in app.py: the rate panel, the range bar, the bill and the news labels. */
+
+[data-testid="stMainBlockContainer"] {
+  max-width: 62rem;
+  padding: 4.5rem 1.25rem 3rem; /* leaves room for Streamlit's own top bar */
+}
+[data-testid="stTabs"] [role="tab"] p {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* Rate panel: a dark velvet tray, like a jeweller's, in both light and dark mode */
+.tray {
+  background: radial-gradient(120% 160% at 15% 0%, #17705b 0%, #0d4639 45%, #082e26 100%);
+  border-radius: 18px;
+  color: #f1f5f3;
+  padding: 2rem;
+}
+.tray h1 {
+  color: #f1f5f3;
+  font-family: Marcellus, serif;
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  font-weight: 400;
+  line-height: 1.15;
+  margin: 0;
+  padding: 0;
+  text-wrap: balance;
+}
+.tray .when {
+  color: #b9d0c8;
+  margin: 0.4rem 0 1.6rem;
+}
+.tray .rates {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tray .rate {
+  border-top: 1px solid #d3a84c;
+  padding-top: 0.8rem;
+}
+.tray .name {
+  color: #e6c987;
+  font-weight: 600;
+}
+.tray .amount {
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.tray .change {
+  color: #b9d0c8;
+  font-size: 0.95rem;
+}
+
+/* Range bar: where today's rate sits between the lowest and highest */
+.range {
+  margin: 0.25rem 0 0.75rem;
+}
+.range .track {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 4px;
+  height: 8px;
+  margin: 2rem 9px 0.6rem;
+  position: relative;
+}
+.range .today {
+  background: #d3a84c;
+  border: 3px solid #0d4639;
+  border-radius: 50%;
+  height: 18px;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+}
+.range .today span {
+  bottom: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  position: absolute;
+  white-space: nowrap;
+}
+.range .ends {
+  display: flex;
+  justify-content: space-between;
+}
+.range .ends div:last-child {
+  text-align: right;
+}
+.range small,
+.bill small {
+  display: block;
+  font-size: 0.9rem;
+  opacity: 0.72;
+}
+
+/* Bill: laid out like a printed receipt */
+.bill {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 14px;
+  padding: 1.4rem 1.5rem;
+}
+.bill h3 {
+  font-family: Marcellus, serif;
+  font-size: 1.35rem;
+  font-weight: 400;
+  margin: 0 0 0.8rem;
+  padding: 0;
+}
+.bill .line {
+  border-bottom: 1px dashed color-mix(in srgb, currentColor 28%, transparent);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.65rem 0;
+}
+.bill .line > :last-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bill .total {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 600;
+  gap: 0 1rem;
+  justify-content: space-between;
+  padding-top: 0.9rem;
+}
+.bill .total span:last-child {
+  font-size: 1.9rem;
+}
+
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] {
+    padding: 4.25rem 0.9rem 2rem;
+  }
+  .tray {
+    padding: 1.4rem 1.25rem;
+  }
+  .tray .rates {
+    gap: 0.9rem;
+    grid-template-columns: 1fr;
+  }
+  .tray .rate {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .tray .amount {
+    grid-row: span 2;
+  }
+}

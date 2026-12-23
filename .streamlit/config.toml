@@ -4,8 +4,26 @@ toolbarMode = "viewer"
 [browser]
 gatherUsageStats = false
 
+# Mukta is made in India and also has Hindi letters, for a later Hindi version.
+[theme]
+font = "Mukta:https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap"
+headingFont = "Marcellus:https://fonts.googleapis.com/css2?family=Marcellus&display=swap"
+headingFontWeights = 400
+baseRadius = "10px"
+buttonRadius = "full"
+
 [theme.light]
-primaryColor = "#8a6100"
+primaryColor = "#0f5c4a"
+backgroundColor = "#f7f9f8"
+secondaryBackgroundColor = "#e9efec"
+textColor = "#16221e"
+borderColor = "#d3ddd8"
+linkColor = "#0f5c4a"
 
 [theme.dark]
-primaryColor = "#e0b040"
+primaryColor = "#d3a84c"
+backgroundColor = "#0d1614"
+secondaryBackgroundColor = "#182521"
+textColor = "#e9efec"
+borderColor = "#2c3d37"
+linkColor = "#d9b566"

@@ -5,6 +5,7 @@ streamlit run app.py
 
 import re
 from datetime import timezone
+from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -36,6 +37,11 @@ EFFECTS = {
     "may_lower_prices": ":material/trending_down: Can push prices down",
     "unclear": ":material/help: Effect on prices is unclear",
 }
+EXAMPLES = [
+    "Why has the gold price moved this week?",
+    "I need 20 g for a wedding in March. What should I think about?",
+    "What will a 10 g 22K chain cost with 12% making charges?",
+]
 MAX_QUESTIONS = 15  # for each visit, so that one person can't use up the free Gemini limit
 CACHE_SECONDS = 600
 
@@ -87,7 +93,7 @@ def describe(trend):
 def price_chart(rows, average):
     """A line of daily rates, with the average as a dashed line."""
     dark = st.context.theme.type == "dark"
-    line_color, muted = ("#338ced", "#9c9c9c") if dark else ("#257de0", "#666666")
+    line_color, muted = ("#d3a84c", "#93a59e") if dark else ("#0f5c4a", "#5f6f69")
     data = pd.DataFrame(rows, columns=["day", "rate"])
     data["day"], data["rate"] = pd.to_datetime(data["day"]), data["rate"].astype(float)
     data["label"] = [rupees(rate) for _, rate in rows]
@@ -121,48 +127,93 @@ def price_chart(rows, average):
     return (average_line + line + dots).properties(height=260)
 
 
-def show_rate():
-    name = st.segmented_control(
-        "Metal", list(METALS), default="22K gold", required=True, key="rate_metal"
-    )
-    latest, history = load_prices(METALS[name])
+def estimated_rates(metal):
+    """Return today's rate, its day and time, and earlier (day, rate) pairs, or None."""
+    latest, history = load_prices(metal)
     if latest is None:
-        st.info("No rate has been saved yet. Please come back later.")
-        return
+        return None
     price, price_time, _ = latest
     today = price_time.astimezone(timezone.utc).date()
-    rate = estimate_indian_rate(price)
-    history = [(day, estimate_indian_rate(past)) for day, past in history if day < today]
+    earlier = [(day, estimate_indian_rate(past)) for day, past in history if day < today]
+    return estimate_indian_rate(price), price_time, today, earlier
 
-    st.metric(f"{name}, estimated rate per gram", rupees(rate))
+
+def show_header():
+    """The panel at the top, with all three rates."""
+    rates, when = [], "No rates saved yet"
+    for name, metal in METALS.items():
+        found = estimated_rates(metal)
+        if found is None:
+            continue
+        rate, price_time, _, earlier = found
+        when = f"Estimated rates per gram, {price_time.astimezone(INDIA):%d %B %Y, %I:%M %p} India time"
+        change = ""
+        if earlier:
+            day, past = earlier[-1]
+            percent = (rate - past) / past * 100
+            arrow = "▲" if percent > 0 else "▼" if percent < 0 else "■"
+            change = f"{arrow} {abs(percent):.2f}% since {day:%d %b}"
+        rates.append(
+            f'<div class="rate"><div class="name">{name}</div>'
+            f'<div class="amount">{rupees(rate)}</div><div class="change">{change}</div></div>'
+        )
+    st.html(
+        f'<div class="tray"><h1>Gold and silver rates, made simple</h1>'
+        f'<p class="when">{when}</p><div class="rates">{"".join(rates)}</div></div>'
+    )
     st.caption(
-        f"{price_time.astimezone(INDIA):%d %B %Y, %I:%M %p} India time. World market price plus "
-        f"{IMPORT_DUTY_PERCENT}% import duty, before GST. A shop's rate may differ. "
-        "[Metal prices by MetalCharts](https://metalcharts.org)"
+        f"World market price plus {IMPORT_DUTY_PERCENT}% import duty, before GST. A shop's rate "
+        "may differ. [Metal prices by MetalCharts](https://metalcharts.org)"
     )
 
-    days = st.segmented_control(
+
+def show_range(trend, rate):
+    """A bar that shows where today's rate sits between the lowest and highest."""
+    low, high = min(trend.lowest, rate), max(trend.highest, rate)
+    place = float((rate - low) / (high - low) * 100) if high > low else 50
+    # Near an end, the label grows inwards so that it stays on the screen.
+    shift = "left:-6px" if place < 15 else "right:-6px" if place > 85 else "left:-14px"
+    st.html(
+        f'<div class="range"><div class="track"><div class="today" style="left:{place:.1f}%">'
+        f'<span style="{shift}">Today</span></div></div><div class="ends">'
+        f"<div><small>Lowest</small>{rupees(low)}</div>"
+        f"<div><small>Highest</small>{rupees(high)}</div></div></div>"
+    )
+
+
+def show_rate():
+    left, right = st.columns(2)
+    name = left.segmented_control(
+        "Metal", list(METALS), default="22K gold", required=True, key="rate_metal"
+    )
+    days = right.segmented_control(
         "Compare with the last",
         WINDOWS,
         default=30,
         required=True,
         format_func=lambda number: f"{number} days",
     )
+    found = estimated_rates(METALS[name])
+    if found is None:
+        st.info("No rate has been saved yet. Please come back later.")
+        return
+    rate, _, today, history = found
     trend = calculate_trend(rate, today, history, days)
     if trend is None:
         st.info("There are no earlier rates to compare with yet.")
         return
     st.markdown(describe(trend))
+    show_range(trend, rate)
     if not trend.is_complete:
         st.caption(f"We only have rates since {trend.first_day:%d %B %Y}, so this is shorter.")
 
     rows = [(day, past) for day, past in history if day >= trend.first_day] + [(today, rate)]
+    st.markdown(f"**{name}: rate per gram each day**")
     st.altair_chart(price_chart(rows, trend.average), width="stretch")
-    st.caption(f"The dashed line is the average, {rupees(trend.average)}.")
-    low, high, change = st.columns(3)
-    low.metric("Lowest", rupees(trend.lowest))
-    high.metric("Highest", rupees(trend.highest))
-    change.metric(f"Change since {trend.first_day:%d %b}", f"{trend.change_percent:+}%")
+    st.caption(
+        f"The dashed line is the average, {rupees(trend.average)}. The rate has changed by "
+        f"{trend.change_percent:+}% since {trend.first_day:%d %B}."
+    )
     with st.expander("See every day's rate"):
         st.table(
             [
@@ -173,49 +224,60 @@ def show_rate():
 
 
 def show_bill():
-    st.markdown("Work out what you will really pay: metal + making charges + GST.")
-    name = st.segmented_control(
-        "Metal", list(METALS), default="22K gold", required=True, key="bill_metal"
-    )
-    grams = st.number_input("Weight in grams", min_value=0.1, value=10.0, step=1.0)
-    making_type = st.radio(
-        "How does the shop charge for making?", ["% of metal price", "₹ per gram"], horizontal=True
-    )
-    making = st.number_input(
-        f"Making charges ({making_type})",
-        min_value=0.0,
-        value=0.0,
-        step=1.0,
-        help="This is the shop's fee for making the jewellery. Ask your jeweller for it.",
-    )
-    shop_rate = st.number_input(
-        "Your jeweller's rate per gram, before GST (optional)",
-        min_value=1.0,
-        value=None,
-        placeholder="Leave empty to use our estimate",
-    )
+    st.markdown("Work out what you will really pay: metal, making charges and GST.")
+    inputs, result = st.columns(2, gap="large")
+    with inputs:
+        name = st.segmented_control(
+            "Metal", list(METALS), default="22K gold", required=True, key="bill_metal"
+        )
+        grams = st.number_input("Weight in grams", min_value=0.1, value=10.0, step=1.0)
+        making_type = st.radio(
+            "How does the shop charge for making?",
+            ["% of metal price", "₹ per gram"],
+            horizontal=True,
+        )
+        making = st.number_input(
+            f"Making charges ({making_type})",
+            min_value=0.0,
+            value=0.0,
+            step=1.0,
+            help="This is the shop's fee for making the jewellery. Ask your jeweller for it.",
+        )
+        shop_rate = st.number_input(
+            "Your jeweller's rate per gram, before GST (optional)",
+            min_value=1.0,
+            value=None,
+            placeholder="Leave empty to use our estimate",
+        )
     if shop_rate:
         rate = shop_rate
     else:
-        latest, _ = load_prices(METALS[name])
-        if latest is None:
-            st.info("No rate has been saved yet. Please enter your jeweller's rate.")
+        found = estimated_rates(METALS[name])
+        if found is None:
+            result.info("No rate has been saved yet. Please enter your jeweller's rate.")
             return
-        rate = estimate_indian_rate(latest[0])
+        rate = found[0]
 
     percent, per_gram = (making, 0) if making_type.startswith("%") else (0, making)
     bill = calculate_final_cost(grams, rate, percent, per_gram)
-    st.table(
-        [
-            {"Part": f"Metal ({grams:g} g × {rupees(rate)})", "Amount": rupees(bill.metal)},
-            {"Part": "Making charges", "Amount": rupees(bill.making_charges)},
-            {"Part": f"GST ({GST_PERCENT}% of both)", "Amount": rupees(bill.gst)},
-        ]
+    making_text = f"{making:g}% of metal" if percent else f"{grams:g} g × {rupees(making)}"
+    lines = [
+        (name, f"{grams:g} g × {rupees(rate)}", bill.metal),
+        ("Making charges", making_text if making else "Not added yet", bill.making_charges),
+        ("GST", f"{GST_PERCENT}% of metal and making", bill.gst),
+    ]
+    rows = "".join(
+        f'<div class="line"><div>{part}<small>{detail}</small></div><div>{rupees(amount)}</div></div>'
+        for part, detail, amount in lines
     )
-    st.metric("Total", rupees(bill.total))
-    if not making:
-        st.warning("Making charges are not included yet. Ask your jeweller and add them above.")
-    st.caption("This is an estimate. Always ask for a written bill and check for the BIS hallmark.")
+    with result:
+        st.html(
+            f'<div class="bill"><h3>Your estimated bill</h3>{rows}'
+            f'<div class="total"><span>Total</span><span>{rupees(bill.total)}</span></div></div>'
+        )
+        if not making:
+            st.warning("Ask your jeweller for the making charges and add them, or the real bill will be higher.")
+        st.caption("Always ask for a written bill and check for the BIS hallmark, the official purity mark.")
 
 
 def show_news():
@@ -244,27 +306,31 @@ def show_answer(answer):
 
 
 def show_chat():
-    st.markdown("Ask in your own words, for example: *I need 20 g for a wedding in March. What should I think about?*")
+    st.markdown("Ask in your own words. The assistant looks up the saved rates and news for you.")
     st.caption(
         "Please don't type personal details. Answers are written by Google's AI, which can make "
         "mistakes, and Google may use what you type to improve its products."
     )
     messages = st.session_state.setdefault("messages", [])  # (question, answer) pairs
     for question, answer in messages:
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=":material/person:"):
             st.markdown(plain(question))
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=":material/diamond:"):
             show_answer(answer)
 
     if len(messages) >= MAX_QUESTIONS:
         st.info("You've reached the question limit for this visit. Please come back later.")
         return
     question = st.chat_input("Ask about gold or silver", max_chars=500)
+    if not messages and not question:
+        for example in EXAMPLES:
+            if st.button(example, icon=":material/chat:"):
+                question = example
     if not question:
         return
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=":material/person:"):
         st.markdown(plain(question))
-    with st.chat_message("assistant"), st.spinner("Checking the saved rates and news..."):
+    with st.chat_message("assistant", avatar=":material/diamond:"), st.spinner("Checking the saved rates and news..."):
         if "agent" not in st.session_state:
             [database_url] = read_settings("DATABASE_URL")
             st.session_state.agent = Agent(gemini_client(), Tools(database_url))
@@ -291,7 +357,8 @@ def show(section):
 
 
 st.set_page_config(page_title="Gold and silver rates, made simple", page_icon="🪙")
-st.header("Gold and silver rates, made simple")
+st.html(Path(__file__).with_name("style.css"))
+show(show_header)
 rate_tab, bill_tab, news_tab, chat_tab = st.tabs(["Rate", "Bill", "News", "Ask"])
 with rate_tab:
     show(show_rate)
