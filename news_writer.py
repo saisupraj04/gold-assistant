@@ -35,10 +35,12 @@ Leave out city-by-city rate lists, adverts, buying tips, price predictions, shar
 For each one write a summary of 2 or 3 short sentences: what happened, then what it can mean for a buyer in India.
 - Use only facts from that article's title and description. If the reason is not there, say it is unclear.
 - Copy numbers exactly as the article has them. Don't add or work out new ones.
-- Use everyday words, as if for someone who has never read a business page. Explain any hard word in the same sentence.
+- Use everyday words, as if for someone who has never read a business page. Explain any hard word in the same sentence. For example, instead of "foreign fund outflows" write "foreign investors took money out of India", and instead of "MCX" write "India's main metals trading market".
 - Say "can" or "may", never "will". Don't tell anyone to buy, sell or wait. Don't include links.
 
-If no article fits, return an empty list.
+A good summary: "In May 2026, the government raised the tax on gold brought into India from 6% to 15%. This can make gold cost more here, even if the world price stays the same."
+
+Include every article that fits, up to the limit, and cover different causes. If no article fits, return an empty list.
 """.strip()
 
 SCHEMA = {
@@ -91,29 +93,36 @@ def write_news(client, articles):
 
     items = {}
     for choice in choices[:MAX_ITEMS]:
-        item = _check(choice, articles)
-        if item:
-            items.setdefault(item.article.url, item)
+        problem = _find_problem(choice, articles)
+        if problem:
+            print(f"Dropped a summary because {problem}: {choice}")
+            continue
+        article = articles[choice["article"]]
+        item = NewsItem(article, choice["topic"], choice["effect"], choice["summary"].strip())
+        items.setdefault(article.url, item)
     return list(items.values())
 
 
-def _check(choice, articles):
-    """Return a NewsItem, or None if anything in Gemini's choice looks wrong."""
+def _find_problem(choice, articles):
+    """Say what is wrong with Gemini's choice, or return None if it is fine."""
     try:
         number, summary = choice["article"], choice["summary"].strip()
         topic, effect = choice["topic"], choice["effect"]
     except (KeyError, TypeError, AttributeError):
-        return None
+        return "something is missing"
     if not isinstance(number, int) or not 0 <= number < len(articles):
-        return None
+        return "there is no such article"
     if topic not in TOPICS or effect not in EFFECTS:
-        return None
-    if not summary or len(summary) > MAX_LENGTH or re.search(r"https?:|www\.", summary, re.I):
-        return None
+        return "the topic or effect is not on our list"
+    if not summary or len(summary) > MAX_LENGTH:
+        return "it is empty or too long"
+    if re.search(r"https?:|www\.", summary, re.IGNORECASE):
+        return "it has a link"
     article = articles[number]
-    if not _numbers(summary) <= _numbers(f"{article.title} {article.description}"):
-        return None
-    return NewsItem(article, topic, effect, summary)
+    extra = _numbers(summary) - _numbers(f"{article.title} {article.description}")
+    if extra:
+        return f"{', '.join(sorted(extra))} is not in the article"
+    return None
 
 
 def _numbers(text):

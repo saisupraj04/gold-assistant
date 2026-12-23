@@ -37,6 +37,11 @@ def main():
         article = item.article
         print(f"\n{article.title}\n  {article.publisher}, {article.published_at:%d %b %Y}")
         print(f"  [{item.topic}, {item.effect}] {item.summary}\n  {article.url}")
+    print("\nNot used:")
+    used = {item.article.url for item in items}
+    for article in new:
+        if article.url not in used:
+            print(f"  {article.publisher}: {article.title}")
 
 
 if __name__ == "__main__":
