@@ -30,7 +30,7 @@ Choose up to {MAX_ITEMS} articles that report a real event that can move gold or
 - war or fear in the world, or central banks buying gold: these usually push gold up
 - a clear rise or fall in gold or silver, when the article gives the reason
 
-Leave out city-by-city rate lists, adverts, buying tips, price predictions, shares and gold loans. If several articles tell the same story, choose the clearest one. Leave out a story that is in already_explained, even if another publisher tells it.
+Leave out city-by-city rate lists, adverts, buying tips, price forecasts, shares, ETFs, gold loans, and anything that does not move the price itself. If several articles tell the same story, choose the clearest one. Leave out a story that is in already_explained, even if another publisher tells it.
 
 For each one write a summary of 2 or 3 short sentences: what happened, then what it can mean for a buyer in India.
 - Use only facts from that article's title and description. If the reason is not there, say it is unclear.
@@ -40,7 +40,7 @@ For each one write a summary of 2 or 3 short sentences: what happened, then what
 
 A good summary: "In May 2026, the government raised the tax on gold brought into India from 6% to 15%. This can make gold cost more here, even if the world price stays the same."
 
-Include every article that fits, up to the limit, and cover different causes. If no article fits, return an empty list.
+Cover different causes where you can. A few good articles are better than many weak ones. If no article fits, return an empty list.
 """.strip()
 
 SCHEMA = {

@@ -72,6 +72,7 @@ def test_fetch_articles(api):
         {"url": None},
         {"url": "javascript:alert(1)"},
         {"source": None},
+        {"source": {"name": "Google News"}},
         {"published_at": None},
         {"published_at": "yesterday"},
     ],

@@ -1,7 +1,7 @@
 """Finds recent articles about things that move gold and silver prices, using NewsData.io.
 
 API guide: https://newsdata.io/documentation
-The free plan gives 200 credits a day (we use 5 each run) and news that is 12 hours old.
+The free plan gives 200 credits a day (we use 6 each run) and news that is 12 hours old.
 """
 
 from dataclasses import dataclass
@@ -16,7 +16,8 @@ METAL_WORDS = "(gold OR silver) AND (price OR prices OR falls OR rises OR bullio
 SEARCHES = [
     {"q_in_title": METAL_WORDS, "country": "in"},
     {"q_in_title": METAL_WORDS},
-    {"q_in_title": '"Federal Reserve" OR "US inflation" OR "rate hike" OR "rate cut" OR "US dollar"'},
+    {"q_in_title": '"Federal Reserve" OR "US inflation" OR (Fed AND (rate OR rates OR inflation))'},
+    {"q_in_meta": 'gold AND (Fed OR "Federal Reserve" OR inflation OR war OR yields OR "safe haven")'},
     {"q_in_title": "rupee AND (dollar OR RBI OR falls OR rises OR low OR high)", "country": "in"},
     {"q_in_meta": 'gold AND ("import duty" OR "customs duty" OR GST OR "central bank" OR tariff)'},
 ]
@@ -85,7 +86,8 @@ def _to_article(item):
         published_at = datetime.fromisoformat(item.get("published_at"))
     except (TypeError, ValueError):
         return None
-    if not title or not publisher or not (url or "").startswith("https://"):
+    # Google News only passes on other publishers' articles, so it is not the real source.
+    if publisher == "Google News" or not title or not publisher or not (url or "").startswith("https://"):
         return None
     if published_at.tzinfo is None:
         published_at = published_at.replace(tzinfo=timezone.utc)

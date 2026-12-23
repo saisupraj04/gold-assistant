@@ -116,7 +116,7 @@ repository secrets: `METALCHARTS_API_KEY`, `DATABASE_URL`, `GEMINI_API_KEY` and
 10:37 AM and 6:07 PM India time. GitHub can start it late, and pauses it after
 60 days with no activity in the repository.
 
-This uses about 62 of the 200 free MetalCharts credits a month, and 10 of the 200 free
+This uses about 62 of the 200 free MetalCharts credits a month, and 12 of the 200 free
 NewsData.io credits a day.
 
 ## Files
