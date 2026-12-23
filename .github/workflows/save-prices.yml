@@ -1,0 +1,34 @@
+name: Save prices
+
+on:
+  schedule:
+    # Times are in UTC: 10:37 AM and 6:07 PM in India.
+    - cron: "7 5 * * *"
+    - cron: "37 12 * * *"
+  workflow_dispatch: # adds a "Run workflow" button
+    inputs:
+      backfill:
+        description: Also save the last 30 days
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: save-prices
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python save_prices.py ${{ inputs.backfill && '--backfill' || '' }}
+        env:
+          METALCHARTS_API_KEY: ${{ secrets.METALCHARTS_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
