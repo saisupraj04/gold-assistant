@@ -124,7 +124,7 @@ def write(*choices):
         return SimpleNamespace(output_text=json.dumps({"items": choices}))
 
     client.interactions = SimpleNamespace(create=create)
-    return write_news(client, ARTICLES), client.sent
+    return write_news(client, ARTICLES, ["Old story"]), client.sent
 
 
 def test_write_news():
@@ -133,6 +133,7 @@ def test_write_news():
     assert item.summary == GOOD["summary"]
     assert "tools" not in sent
     assert "a.example" not in sent["input"]
+    assert json.loads(sent["input"])["already_explained"] == ["Old story"]
 
 
 @pytest.mark.parametrize(

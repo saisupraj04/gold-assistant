@@ -8,7 +8,7 @@ import sys
 import psycopg
 from google import genai
 
-from database import get_saved_urls, save_news
+from database import get_recent_news, get_saved_urls, save_news
 from gemini import GeminiError
 from news_writer import write_news
 from newsdata import NewsError, fetch_articles, link_works
@@ -23,7 +23,8 @@ def main():
         found = fetch_articles(news_key)
         saved = get_saved_urls(database_url)
         new = [article for article in found if article.url not in saved]
-        items = write_news(genai.Client(api_key=gemini_key), new)
+        told = [item["title"] for item in get_recent_news(database_url, days=3, limit=30)]
+        items = write_news(genai.Client(api_key=gemini_key), new, told)
         items = [item for item in items if link_works(item.article.url)]
         save_news(database_url, items)
     except (NewsError, GeminiError) as error:
